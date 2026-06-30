@@ -140,4 +140,4 @@ export PATH="/opt/homebrew/opt/openjdk@17/bin:$PATH"
 alias ls="eza --icons=always"
 alias kc="kubectl"
 alias tm="tmux"
-
+alias cc="claude"
