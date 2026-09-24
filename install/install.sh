@@ -195,6 +195,8 @@ install_eza
 install_wezterm
 link "$REPO_ROOT/config/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
 
+link "$REPO_ROOT/config/herdr/config.toml" "$HOME/.config/herdr/config.toml"
+
 echo
 log "done"
 if [[ ${#MANUAL_STEPS[@]} -gt 0 ]]; then
