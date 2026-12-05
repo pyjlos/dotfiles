@@ -63,6 +63,7 @@ clean_one() {
   local main_repo; main_repo="$(repo_root_for "$repo")"
   git -C "$main_repo" worktree remove "$wt" --force 2>/dev/null || rm -rf "$wt"
   git -C "$main_repo" worktree prune 2>/dev/null || true
+  git -C "$main_repo" branch -D "review/pr-$pr" 2>/dev/null || true
 
   if herdr session list --json 2>/dev/null | grep -q "\"$name\""; then
     herdr session stop "$name" 2>/dev/null || true
