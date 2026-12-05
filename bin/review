@@ -130,12 +130,4 @@ log "opening review workspace"
 created="$(herdr workspace create --cwd "$worktree" --label "$name" --focus)"
 editor_pane="$(jq -r '.result.root_pane.pane_id' <<<"$created")"
 
-split1="$(herdr pane split --pane "$editor_pane" --direction right --ratio 0.4 --cwd "$worktree" --no-focus)"
-agent_pane="$(jq -r '.result.pane.pane_id' <<<"$split1")"
-
-split2="$(herdr pane split --pane "$agent_pane" --direction down --ratio 0.5 --cwd "$worktree" --no-focus)"
-shell_pane="$(jq -r '.result.pane.pane_id' <<<"$split2")"
-
-prompt="Review PR #${pr} in ${repo}. For every changed symbol in this diff: list it, find every caller/consumer across the repo, flag any broken assumption, and cite file:line for each finding."
-herdr pane run "$agent_pane" "claude '${prompt}'" >/dev/null
-herdr pane run "$editor_pane" "nvim -c 'DiffviewOpen origin/${base_branch}...HEAD' -c 'Octo pr list'" >/dev/null
+herdr pane run "$editor_pane" "nvim -c 'DiffviewOpen origin/${base_branch}...HEAD'" >/dev/null
