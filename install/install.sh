@@ -476,6 +476,13 @@ install_rust_curl() {
   log "installed rust -> $HOME/.cargo"
 }
 
+install_uv() { install_via_brew_or uv uv install_uv_curl; }
+install_uv_curl() {
+  log "installing uv"
+  curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$LOCAL_BIN" sh
+  log "installed uv -> $LOCAL_BIN/uv"
+}
+
 install_herdr_smart_splits_plugin() {
   if ! have herdr; then
     MANUAL_STEPS+=("smart-splits-backend-herdr: herdr not found, install herdr first then run: herdr plugin install adriankarlen/smart-splits-backend-herdr --ref da1e50ae7bec7a7c2781aaf5a531eff350bdab20")
@@ -517,6 +524,7 @@ link "$REPO_ROOT/config/nvim" "$HOME/.config/nvim"
 install_go
 install_nvm
 install_rust
+install_uv
 
 install_eza
 install_fd
