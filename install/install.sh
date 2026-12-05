@@ -464,6 +464,18 @@ install_nvm_curl() {
   log "installed nvm -> $HOME/.nvm"
 }
 
+# `have cargo` also matches a brew-installed rust, so the generic wrapper
+# works unchanged here.
+install_rust() { install_via_brew_or cargo rust install_rust_curl; }
+install_rust_curl() {
+  log "installing rust via rustup"
+  # --no-modify-path: rustup's installer otherwise appends its own sourcing
+  # line directly to the live ~/.zshrc, which this repo's install overwrites
+  # on every run. zshrc sources ~/.cargo/env itself instead.
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+  log "installed rust -> $HOME/.cargo"
+}
+
 install_herdr_smart_splits_plugin() {
   if ! have herdr; then
     MANUAL_STEPS+=("smart-splits-backend-herdr: herdr not found, install herdr first then run: herdr plugin install adriankarlen/smart-splits-backend-herdr --ref da1e50ae7bec7a7c2781aaf5a531eff350bdab20")
@@ -504,6 +516,7 @@ link "$REPO_ROOT/config/nvim" "$HOME/.config/nvim"
 
 install_go
 install_nvm
+install_rust
 
 install_eza
 install_fd
