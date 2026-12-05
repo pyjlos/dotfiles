@@ -92,11 +92,7 @@ source $ZSH/oh-my-zsh.sh
 # export LANG=en_US.UTF-8
 
 # Preferred editor for local and remote sessions
-# if [[ -n $SSH_CONNECTION ]]; then
-#   export EDITOR='vim'
-# else
-#   export EDITOR='mvim'
-# fi
+export EDITOR='nvim'
 
 # Compilation flags
 # export ARCHFLAGS="-arch x86_64"
@@ -141,3 +137,22 @@ alias ls="eza --icons=always"
 alias kc="kubectl"
 alias tm="tmux"
 alias cc="claude"
+
+# wraps nvim so it listens on a predictable socket inside a herdr/WezTerm
+# pane, which is how bin/nvim-jump finds it to jump to a file:line
+nvim() {
+  local pane_id="${HERDR_PANE_ID:-${WEZTERM_PANE:-}}"
+  if [[ -n "$pane_id" ]]; then
+    command nvim --listen "/tmp/nvim-${pane_id}.sock" "$@"
+  else
+    command nvim "$@"
+  fi
+}
+alias vim="nvim"
+
+# runs once, automatically, inside the first pane of a `review`-created
+# herdr session — see bin/review and bin/herdr-review-layout
+if [[ -n "${REVIEW_LAYOUT:-}" && -x "$REVIEW_LAYOUT" ]]; then
+  "$REVIEW_LAYOUT"
+  unset REVIEW_LAYOUT REVIEW_REPO REVIEW_PR REVIEW_WORKTREE
+fi
