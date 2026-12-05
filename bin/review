@@ -115,8 +115,15 @@ if [[ ! -d "$worktree" ]]; then
   git -C "$main_repo" fetch origin "pull/$pr/head:$branch" "$base_branch" --force
   git -C "$main_repo" worktree add "$worktree" "$branch"
 else
-  log "reusing existing worktree $worktree"
+  log "reusing existing worktree $worktree, updating to the latest PR head"
   git -C "$main_repo" fetch origin "$base_branch" --force
+  git -C "$main_repo" fetch origin "pull/$pr/head" --force
+  pr_head_sha="$(git -C "$main_repo" rev-parse FETCH_HEAD)"
+  if [[ -n "$(git -C "$worktree" status --porcelain)" ]]; then
+    warn "worktree has uncommitted changes, leaving it as-is instead of updating to the latest PR head"
+  else
+    git -C "$worktree" reset --hard "$pr_head_sha"
+  fi
 fi
 
 existing_ws="$(workspace_id_for_label "$name")"
