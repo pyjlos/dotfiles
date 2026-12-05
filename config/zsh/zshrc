@@ -142,6 +142,9 @@ alias cc="claude"
 # pane, which is how bin/nvim-jump finds it to jump to a file:line
 nvim() {
   local pane_id="${HERDR_PANE_ID:-${WEZTERM_PANE:-}}"
+  # nvim parses any ':' in --listen as a host:port (TCP) address, not a file
+  # path, and HERDR_PANE_ID looks like "wM:p1" — sanitize before using it.
+  pane_id="${pane_id//:/_}"
   if [[ -n "$pane_id" ]]; then
     command nvim --listen "/tmp/nvim-${pane_id}.sock" "$@"
   else
