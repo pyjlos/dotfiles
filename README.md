@@ -6,6 +6,9 @@
 - wezterm
 	- eza (terminal icons)
 - tmux
+- herdr
+	- `bin/review` — checks out a PR into an isolated worktree and opens a review session
+- neovim (LazyVim)
 - aerospace (mac)
 - brew (mac / linux)
 
