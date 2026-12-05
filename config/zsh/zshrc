@@ -8,6 +8,10 @@ fi
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
+# install/install.sh symlinks bin/review, bin/nvim-jump, and curl-installed
+# tools (eza, fd, rg, fzf, lazygit, tree-sitter, wezterm on Linux) here.
+export PATH="$HOME/.local/bin:$PATH"
+
 # Path to your oh-my-zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
 
