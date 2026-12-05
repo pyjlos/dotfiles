@@ -385,7 +385,7 @@ link "$REPO_ROOT/config/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
 link "$REPO_ROOT/config/herdr/config.toml" "$HOME/.config/herdr/config.toml"
 install_herdr_smart_splits_plugin
 
-for script in nvim-jump review herdr-review-layout; do
+for script in nvim-jump review; do
   chmod +x "$REPO_ROOT/bin/$script"
   link "$REPO_ROOT/bin/$script" "$LOCAL_BIN/$script"
 done

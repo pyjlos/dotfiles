@@ -152,10 +152,3 @@ nvim() {
   fi
 }
 alias vim="nvim"
-
-# runs once, automatically, inside the first pane of a `review`-created
-# herdr session — see bin/review and bin/herdr-review-layout
-if [[ -n "${REVIEW_LAYOUT:-}" && -x "$REVIEW_LAYOUT" ]]; then
-  "$REVIEW_LAYOUT"
-  unset REVIEW_LAYOUT REVIEW_REPO REVIEW_PR REVIEW_WORKTREE
-fi

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # review <pr-number> [owner/repo]
-#   Checks out a GitHub PR into an isolated git worktree under
-#   ~/.worktrees, then opens it in a dedicated named herdr session
-#   (editor/agent/shell panes, set up by herdr-review-layout). The owner/repo
-#   is inferred from the current directory's remote if omitted.
+#   Checks out a GitHub PR into an isolated git worktree under ~/.worktrees,
+#   then opens a dedicated herdr workspace for it (editor/agent/shell panes)
+#   via herdr's socket API — run from inside an existing herdr pane, so it
+#   never spawns a nested herdr process. The owner/repo is inferred from the
+#   current directory's remote if omitted.
 #
 # review --clean [--force]
 #   Sweeps ~/.worktrees for worktrees whose PR is merged or closed, removing
-#   each one (and its herdr session) if it has no uncommitted changes.
+#   each one (and its herdr workspace) if it has no uncommitted changes.
 #   --force removes a merged/closed worktree even if it's dirty. A worktree
 #   whose PR is still open is never touched by --clean.
 #
@@ -32,6 +33,12 @@ resolve_repo() {
 
 repo_root_for() {
   printf '%s/%s' "$REPOS_ROOT" "$(basename "$1")"
+}
+
+workspace_id_for_label() {
+  herdr workspace list 2>/dev/null \
+    | jq -r --arg name "$1" '.result.workspaces[]? | select(.label == $name) | .workspace_id' \
+    | head -1
 }
 
 clean_one() {
@@ -65,10 +72,8 @@ clean_one() {
   git -C "$main_repo" worktree prune 2>/dev/null || true
   git -C "$main_repo" branch -D "review/pr-$pr" 2>/dev/null || true
 
-  if herdr session list --json 2>/dev/null | grep -q "\"$name\""; then
-    herdr session stop "$name" 2>/dev/null || true
-    herdr session delete "$name" 2>/dev/null || true
-  fi
+  local ws_id; ws_id="$(workspace_id_for_label "$name")"
+  [[ -n "$ws_id" ]] && herdr workspace close "$ws_id" 2>/dev/null || true
 }
 
 clean_worktrees() {
@@ -102,19 +107,35 @@ name="$(basename "$repo")-pr-${pr}"
 worktree="$WORKTREE_ROOT/$name"
 mkdir -p "$WORKTREE_ROOT"
 
+base_branch="$(gh pr view "$pr" -R "$repo" --json baseRefName -q .baseRefName)"
+
 if [[ ! -d "$worktree" ]]; then
   log "fetching PR #$pr from $repo"
   branch="review/pr-$pr"
-  git -C "$main_repo" fetch origin "pull/$pr/head:$branch" --force
+  git -C "$main_repo" fetch origin "pull/$pr/head:$branch" "$base_branch" --force
   git -C "$main_repo" worktree add "$worktree" "$branch"
 else
   log "reusing existing worktree $worktree"
+  git -C "$main_repo" fetch origin "$base_branch" --force
 fi
 
-export REVIEW_REPO="$repo"
-export REVIEW_PR="$pr"
-export REVIEW_WORKTREE="$worktree"
-export REVIEW_LAYOUT="$HOME/.local/bin/herdr-review-layout"
+existing_ws="$(workspace_id_for_label "$name")"
+if [[ -n "$existing_ws" ]]; then
+  log "workspace already open, focusing it"
+  herdr workspace focus "$existing_ws"
+  exit 0
+fi
 
-cd "$worktree"
-exec herdr --session "$name"
+log "opening review workspace"
+created="$(herdr workspace create --cwd "$worktree" --label "$name" --focus)"
+editor_pane="$(jq -r '.result.root_pane.pane_id' <<<"$created")"
+
+split1="$(herdr pane split --pane "$editor_pane" --direction right --ratio 0.4 --cwd "$worktree" --no-focus)"
+agent_pane="$(jq -r '.result.pane.pane_id' <<<"$split1")"
+
+split2="$(herdr pane split --pane "$agent_pane" --direction down --ratio 0.5 --cwd "$worktree" --no-focus)"
+shell_pane="$(jq -r '.result.pane.pane_id' <<<"$split2")"
+
+prompt="Review PR #${pr} in ${repo}. For every changed symbol in this diff: list it, find every caller/consumer across the repo, flag any broken assumption, and cite file:line for each finding."
+herdr pane run "$agent_pane" "claude '${prompt}'" >/dev/null
+herdr pane run "$editor_pane" "nvim -c 'DiffviewOpen origin/${base_branch}...HEAD' -c 'Octo pr list'" >/dev/null
