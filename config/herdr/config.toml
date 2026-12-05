@@ -14,25 +14,25 @@ enabled = true
 status_indicators = "symbols"
 
 [[keys.command]]
-key = "ctrl+h"
+key = "ctrl+alt+h"
 type = "plugin_action"
 command = "smart-splits-backend-herdr.left"
 description = "navigate left (neovim/herdr)"
 
 [[keys.command]]
-key = "ctrl+j"
+key = "ctrl+alt+j"
 type = "plugin_action"
 command = "smart-splits-backend-herdr.down"
 description = "navigate down (neovim/herdr)"
 
 [[keys.command]]
-key = "ctrl+k"
+key = "ctrl+alt+k"
 type = "plugin_action"
 command = "smart-splits-backend-herdr.up"
 description = "navigate up (neovim/herdr)"
 
 [[keys.command]]
-key = "ctrl+l"
+key = "ctrl+alt+l"
 type = "plugin_action"
 command = "smart-splits-backend-herdr.right"
 description = "navigate right (neovim/herdr)"
