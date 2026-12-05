@@ -273,6 +273,40 @@ install_tree_sitter_cli() {
   rm -rf "$tmpdir"
 }
 
+# Installs the 4 MesloLGS Nerd Font Mono weights wezterm.lua names
+# (config.font = wezterm.font("MesloLGS Nerd Font Mono")). Pulled from the
+# upstream nerd-fonts Meslo package rather than the plain Meslo release,
+# since that's the patched family wezterm.lua actually asks for.
+install_meslo_nerd_font() {
+  local font_dir
+  case "$OS" in
+    mac)       font_dir="$HOME/Library/Fonts" ;;
+    linux|wsl) font_dir="$HOME/.local/share/fonts" ;;
+    *) warn "unsupported OS for Meslo Nerd Font install"; MANUAL_STEPS+=("Meslo Nerd Font: install manually (unsupported OS)"); return ;;
+  esac
+  if ls "$font_dir"/MesloLGSNerdFontMono-Regular.ttf >/dev/null 2>&1; then
+    log "Meslo Nerd Font Mono already installed"
+    return
+  fi
+  mkdir -p "$font_dir"
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  if curl -fsSL -o "$tmpdir/Meslo.zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Meslo.zip"; then
+    if unzip -q -o "$tmpdir/Meslo.zip" "MesloLGSNerdFontMono-*.ttf" -d "$tmpdir"; then
+      mv "$tmpdir"/MesloLGSNerdFontMono-*.ttf "$font_dir/"
+      if [[ "$OS" != "mac" ]] && have fc-cache; then
+        fc-cache -f "$font_dir" >/dev/null 2>&1
+      fi
+      log "installed MesloLGS Nerd Font Mono -> $font_dir"
+    else
+      MANUAL_STEPS+=("Meslo Nerd Font: downloaded zip did not contain the expected files, install manually")
+    fi
+  else
+    MANUAL_STEPS+=("Meslo Nerd Font: download failed, install manually from https://github.com/ryanoasis/nerd-fonts/releases")
+  fi
+  rm -rf "$tmpdir"
+}
+
 install_wezterm() {
   local tmpdir
   case "$OS" in
@@ -396,6 +430,7 @@ install_fzf
 install_lazygit
 install_tree_sitter_cli
 
+install_meslo_nerd_font
 install_wezterm
 link "$REPO_ROOT/config/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
 
