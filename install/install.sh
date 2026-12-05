@@ -314,6 +314,27 @@ install_meslo_nerd_font() {
   rm -rf "$tmpdir"
 }
 
+# Terminal.app (macOS's default terminal) doesn't read wezterm.lua, and has
+# no config file of its own to link — its profile settings live in a binary
+# plist, only settable through its own AppleScript dictionary. Without this,
+# eza/p10k/Diffview icons render as tofu boxes for anyone not using WezTerm.
+install_terminal_app_font() {
+  [[ "$OS" == "mac" ]] || return 0
+  local profile
+  profile=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) || return 0
+  [[ -n "$profile" ]] || return 0
+  local current_font
+  current_font=$(osascript -e "tell application \"Terminal\" to get font name of settings set \"$profile\"" 2>/dev/null || true)
+  if [[ "$current_font" == "MesloLGSNFM-Regular" ]]; then
+    log "Terminal.app font already set to MesloLGS Nerd Font Mono"
+    return
+  fi
+  log "setting Terminal.app's \"$profile\" profile font to MesloLGS Nerd Font Mono"
+  if ! osascript -e "tell application \"Terminal\" to set font name of settings set \"$profile\" to \"MesloLGS Nerd Font Mono\"" >/dev/null 2>&1; then
+    MANUAL_STEPS+=("Terminal.app: could not set font automatically, set it manually to MesloLGS Nerd Font Mono in Preferences > Profiles > Text")
+  fi
+}
+
 install_wezterm() {
   local tmpdir
   case "$OS" in
@@ -534,6 +555,7 @@ install_lazygit
 install_tree_sitter_cli
 
 install_meslo_nerd_font
+install_terminal_app_font
 install_wezterm
 link "$REPO_ROOT/config/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
 
