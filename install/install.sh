@@ -106,10 +106,18 @@ install_eza() {
     log "eza already installed"
     return
   fi
-  local target
+  if [[ "$OS" == "mac" ]]; then
+    MANUAL_STEPS+=("eza: eza-community/eza ships no macOS release binary; install via 'cargo install eza' (requires rustup) or another non-brew method")
+    return
+  fi
+  local rust_arch target
+  case "$ARCH" in
+    arm64)  rust_arch="aarch64" ;;
+    x86_64) rust_arch="x86_64" ;;
+    *) warn "unsupported arch for eza install"; MANUAL_STEPS+=("eza: install manually (unsupported arch)"); return ;;
+  esac
   case "$OS" in
-    mac)   target="${ARCH}-apple-darwin" ;;
-    linux|wsl) target="${ARCH}-unknown-linux-gnu" ;;
+    linux|wsl) target="${rust_arch}-unknown-linux-gnu" ;;
     *) warn "unsupported OS for eza install"; MANUAL_STEPS+=("eza: install manually (unsupported OS)"); return ;;
   esac
   mkdir -p "$LOCAL_BIN"
@@ -275,9 +283,18 @@ install_wezterm() {
         tmpdir=$(mktemp -d)
         if download_release_asset "wezterm/wezterm" "WezTerm-macos-.*\.zip$" "$tmpdir/wezterm.zip"; then
           unzip -q "$tmpdir/wezterm.zip" -d "$tmpdir"
-          mkdir -p "$HOME/Applications"
-          mv "$tmpdir"/WezTerm.app "$HOME/Applications/WezTerm.app"
-          log "installed WezTerm.app -> $HOME/Applications/WezTerm.app"
+          # The zip extracts WezTerm.app into a release-named subfolder, not
+          # directly into $tmpdir, so locate it instead of assuming the path.
+          local app_path
+          app_path=$(find "$tmpdir" -maxdepth 2 -name "WezTerm.app" -print -quit)
+          if [[ -z "$app_path" ]]; then
+            warn "WezTerm.app not found inside downloaded zip"
+            MANUAL_STEPS+=("WezTerm: downloaded zip did not contain WezTerm.app, install manually")
+          else
+            mkdir -p "$HOME/Applications"
+            mv "$app_path" "$HOME/Applications/WezTerm.app"
+            log "installed WezTerm.app -> $HOME/Applications/WezTerm.app"
+          fi
         else
           MANUAL_STEPS+=("WezTerm: no matching release asset found, install manually")
         fi
