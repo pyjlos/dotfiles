@@ -12,6 +12,11 @@ config.font_size = 15
 config.enable_tab_bar = false
 config.color_scheme = "Dracula (Official)"
 
+-- without this, Ctrl-H and plain Backspace are the same byte (0x08) and
+-- can't be told apart — breaks Ctrl-hjkl navigation in Neovim and herdr,
+-- since neither ever sees a distinguishable "Ctrl-h" keypress
+config.enable_kitty_keyboard = true
+
 config.window_decorations = "RESIZE"
 
 config.window_background_opacity = 0.9
