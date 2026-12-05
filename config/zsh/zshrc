@@ -151,5 +151,5 @@ nvim() {
     command nvim "$@"
   fi
 }
-alias vim="nvim ."
+alias vim="nvim"
 alias hdr="herdr"
