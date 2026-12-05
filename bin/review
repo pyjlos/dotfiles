@@ -76,7 +76,8 @@ clean_worktrees() {
   [[ -d "$WORKTREE_ROOT" ]] || return 0
   local wt
   for wt in "$WORKTREE_ROOT"/*/; do
-    [[ -d "$wt" ]] && clean_one "${wt%/}" "$force"
+    [[ -d "$wt" ]] || continue
+    clean_one "${wt%/}" "$force"
   done
 }
 
