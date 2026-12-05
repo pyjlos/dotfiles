@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Bootstraps this dotfiles repo onto a fresh Mac/Linux/WSL machine.
-# No brew: everything is installed via curl (prebuilt binaries / official
-# install scripts) or git clone. Safe to re-run — every step is idempotent.
+# Brew-aware, not brew-dependent: when brew is on PATH, each tool installs
+# via `brew install` (simpler, handles cases curl can't — e.g. eza has no
+# macOS release binary upstream, only a brew formula). When it isn't, each
+# tool falls back to curl (prebuilt binaries / official install scripts) or
+# git clone. Safe to re-run — every step is idempotent.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,6 +15,23 @@ log()  { printf '==> %s\n' "$*"; }
 warn() { printf 'WARN: %s\n' "$*" >&2; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# If $1 is already on PATH, no-op. Otherwise install it via `brew install $2`
+# when brew is available, falling back to $3 (a function implementing a
+# curl/git-clone install, or recording a MANUAL_STEPS entry) when it isn't.
+install_via_brew_or() {
+  local cmd="$1" brew_pkg="$2" fallback_fn="$3"
+  if have "$cmd"; then
+    log "$cmd already installed"
+    return
+  fi
+  if have brew; then
+    log "installing $cmd via brew"
+    brew install "$brew_pkg"
+    return
+  fi
+  "$fallback_fn"
+}
 
 os() {
   case "$(uname -s)" in
@@ -101,13 +121,10 @@ install_tpm() {
   git clone --depth=1 https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
 }
 
-install_eza() {
-  if have eza; then
-    log "eza already installed"
-    return
-  fi
+install_eza() { install_via_brew_or eza eza install_eza_curl; }
+install_eza_curl() {
   if [[ "$OS" == "mac" ]]; then
-    MANUAL_STEPS+=("eza: eza-community/eza ships no macOS release binary; install via 'cargo install eza' (requires rustup) or another non-brew method")
+    MANUAL_STEPS+=("eza: eza-community/eza ships no macOS release binary and brew is unavailable; install via 'cargo install eza' (requires rustup) or another non-brew method")
     return
   fi
   local rust_arch target
@@ -134,11 +151,8 @@ install_eza() {
   rm -rf "$tmpdir"
 }
 
-install_fd() {
-  if have fd; then
-    log "fd already installed"
-    return
-  fi
+install_fd() { install_via_brew_or fd fd install_fd_curl; }
+install_fd_curl() {
   local rust_arch target
   case "$ARCH" in
     arm64)  rust_arch="aarch64" ;;
@@ -164,11 +178,8 @@ install_fd() {
   rm -rf "$tmpdir"
 }
 
-install_ripgrep() {
-  if have rg; then
-    log "ripgrep already installed"
-    return
-  fi
+install_ripgrep() { install_via_brew_or rg ripgrep install_ripgrep_curl; }
+install_ripgrep_curl() {
   local rust_arch target
   case "$ARCH" in
     arm64)  rust_arch="aarch64" ;;
@@ -194,11 +205,8 @@ install_ripgrep() {
   rm -rf "$tmpdir"
 }
 
-install_fzf() {
-  if have fzf; then
-    log "fzf already installed"
-    return
-  fi
+install_fzf() { install_via_brew_or fzf fzf install_fzf_curl; }
+install_fzf_curl() {
   local target
   case "$OS" in
     mac)   target="darwin_${ARCH}" ;;
@@ -219,11 +227,8 @@ install_fzf() {
   rm -rf "$tmpdir"
 }
 
-install_lazygit() {
-  if have lazygit; then
-    log "lazygit already installed"
-    return
-  fi
+install_lazygit() { install_via_brew_or lazygit lazygit install_lazygit_curl; }
+install_lazygit_curl() {
   local target
   case "$OS" in
     mac)   target="darwin_${ARCH}" ;;
@@ -244,11 +249,8 @@ install_lazygit() {
   rm -rf "$tmpdir"
 }
 
-install_tree_sitter_cli() {
-  if have tree-sitter; then
-    log "tree-sitter CLI already installed"
-    return
-  fi
+install_tree_sitter_cli() { install_via_brew_or tree-sitter tree-sitter install_tree_sitter_cli_curl; }
+install_tree_sitter_cli_curl() {
   local ts_arch target
   case "$ARCH" in
     arm64)  ts_arch="arm64" ;;
@@ -288,6 +290,11 @@ install_meslo_nerd_font() {
     log "Meslo Nerd Font Mono already installed"
     return
   fi
+  if [[ "$OS" == "mac" ]] && have brew; then
+    log "installing Meslo Nerd Font Mono via brew"
+    brew install --cask font-meslo-lg-nerd-font
+    return
+  fi
   mkdir -p "$font_dir"
   local tmpdir
   tmpdir=$(mktemp -d)
@@ -313,6 +320,9 @@ install_wezterm() {
     mac)
       if [[ -d "$HOME/Applications/WezTerm.app" || -d "/Applications/WezTerm.app" ]]; then
         log "WezTerm.app already installed"
+      elif have brew; then
+        log "installing wezterm via brew"
+        brew install --cask wezterm
       else
         tmpdir=$(mktemp -d)
         if download_release_asset "wezterm/wezterm" "WezTerm-macos-.*\.zip$" "$tmpdir/wezterm.zip"; then
@@ -358,11 +368,8 @@ install_wezterm() {
   esac
 }
 
-install_neovim() {
-  if have nvim; then
-    log "neovim already installed"
-    return
-  fi
+install_neovim() { install_via_brew_or nvim neovim install_neovim_curl; }
+install_neovim_curl() {
   local target
   case "$OS" in
     mac)   target="macos-${ARCH}" ;;
@@ -384,6 +391,79 @@ install_neovim() {
   rm -rf "$tmpdir"
 }
 
+install_go() { install_via_brew_or go go install_go_curl; }
+install_go_curl() {
+  local go_arch target
+  case "$ARCH" in
+    arm64)  go_arch="arm64" ;;
+    x86_64) go_arch="amd64" ;;
+    *) warn "unsupported arch for go install"; MANUAL_STEPS+=("go: install manually (unsupported arch)"); return ;;
+  esac
+  case "$OS" in
+    mac)       target="darwin-${go_arch}" ;;
+    linux|wsl) target="linux-${go_arch}" ;;
+    *) warn "unsupported OS for go install"; MANUAL_STEPS+=("go: install manually (unsupported OS)"); return ;;
+  esac
+  local version
+  version=$(curl -fsSL "https://go.dev/dl/?mode=json" | grep -m1 -oE '"version": *"[^"]+"' | cut -d'"' -f4)
+  if [[ -z "$version" ]]; then
+    warn "could not determine latest go version"
+    MANUAL_STEPS+=("go: could not determine latest version, install manually")
+    return
+  fi
+  mkdir -p "$HOME/.local/opt" "$LOCAL_BIN"
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  if curl -fsSL -o "$tmpdir/go.tar.gz" "https://go.dev/dl/${version}.${target}.tar.gz"; then
+    tar -xzf "$tmpdir/go.tar.gz" -C "$tmpdir"
+    rm -rf "$HOME/.local/opt/go"
+    mv "$tmpdir/go" "$HOME/.local/opt/go"
+    ln -sf "$HOME/.local/opt/go/bin/go" "$LOCAL_BIN/go"
+    ln -sf "$HOME/.local/opt/go/bin/gofmt" "$LOCAL_BIN/gofmt"
+    log "installed go $version -> $LOCAL_BIN/go"
+  else
+    MANUAL_STEPS+=("go: download failed for $version.$target, install manually")
+  fi
+  rm -rf "$tmpdir"
+}
+
+# nvm is a sourced shell function, not a PATH binary, so presence is checked
+# by looking for nvm.sh in any of its install locations rather than `have`.
+install_nvm() {
+  local p
+  for p in \
+    "/opt/homebrew/opt/nvm/nvm.sh" \
+    "/usr/local/opt/nvm/nvm.sh" \
+    "/home/linuxbrew/.linuxbrew/opt/nvm/nvm.sh" \
+    "$HOME/.nvm/nvm.sh"
+  do
+    if [[ -s "$p" ]]; then
+      log "nvm already installed"
+      return
+    fi
+  done
+  if have brew; then
+    log "installing nvm via brew"
+    brew install nvm
+    return
+  fi
+  install_nvm_curl
+}
+install_nvm_curl() {
+  local tag
+  tag=$(curl -fsSL "https://api.github.com/repos/nvm-sh/nvm/releases/latest" | grep -m1 -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4)
+  if [[ -z "$tag" ]]; then
+    warn "could not determine latest nvm version"
+    MANUAL_STEPS+=("nvm: could not determine latest version, install manually")
+    return
+  fi
+  log "installing nvm $tag"
+  # PROFILE=/dev/null stops nvm's installer from appending its own sourcing
+  # lines to ~/.zshrc — this repo's zshrc already sources nvm itself.
+  PROFILE=/dev/null bash -c "$(curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${tag}/install.sh")"
+  log "installed nvm -> $HOME/.nvm"
+}
+
 install_herdr_smart_splits_plugin() {
   if ! have herdr; then
     MANUAL_STEPS+=("smart-splits-backend-herdr: herdr not found, install herdr first then run: herdr plugin install adriankarlen/smart-splits-backend-herdr --ref da1e50ae7bec7a7c2781aaf5a531eff350bdab20")
@@ -398,13 +478,12 @@ install_herdr_smart_splits_plugin() {
     --ref da1e50ae7bec7a7c2781aaf5a531eff350bdab20 -y
 }
 
-check_manual_tool() {
-  local cmd="$1" desc="$2"
-  if have "$cmd"; then
-    log "$cmd already installed"
-  else
-    MANUAL_STEPS+=("$desc")
-  fi
+install_tmux_manual() {
+  MANUAL_STEPS+=("tmux: not found and brew unavailable. No portable curl install across distros — install via your package manager (apt/dnf/pacman on Linux; on Mac use MacPorts, a manual download, or another non-brew method).")
+}
+
+install_vim_manual() {
+  MANUAL_STEPS+=("vim: not found and brew unavailable. No portable curl install across distros — install via your package manager.")
 }
 
 log "detected OS=$OS ARCH=$ARCH"
@@ -413,15 +492,18 @@ install_oh_my_zsh
 install_p10k
 link "$REPO_ROOT/config/zsh/zshrc" "$HOME/.zshrc"
 
-check_manual_tool tmux "tmux: not found. No portable curl install across distros — install via your package manager (apt/dnf/pacman on Linux; on Mac use MacPorts, a manual download, or another non-brew method)."
+install_via_brew_or tmux tmux install_tmux_manual
 install_tpm
 link "$REPO_ROOT/config/tmux/tmux.conf" "$HOME/.config/tmux/tmux.conf"
 
-check_manual_tool vim "vim: not found. No portable curl install across distros — install via your package manager."
+install_via_brew_or vim vim install_vim_manual
 link "$REPO_ROOT/config/vim/vimrc" "$HOME/.vimrc"
 
 install_neovim
 link "$REPO_ROOT/config/nvim" "$HOME/.config/nvim"
+
+install_go
+install_nvm
 
 install_eza
 install_fd

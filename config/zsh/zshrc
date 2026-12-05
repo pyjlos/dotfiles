@@ -117,8 +117,34 @@ source ~/powerlevel10k/powerlevel10k.zsh-theme
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
 export NVM_DIR="$HOME/.nvm"
-  [ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"  # This loads nvm
-  [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"  # This loads nvm bash_completion
+# Checks every location install/install.sh's install_nvm can produce (brew on
+# Apple Silicon, brew on Intel, Linuxbrew, or the official curl installer)
+# and loads the first one found.
+for __nvm_sh in \
+  "/opt/homebrew/opt/nvm/nvm.sh" \
+  "/usr/local/opt/nvm/nvm.sh" \
+  "/home/linuxbrew/.linuxbrew/opt/nvm/nvm.sh" \
+  "$NVM_DIR/nvm.sh"
+do
+  if [ -s "$__nvm_sh" ]; then
+    \. "$__nvm_sh"
+    break
+  fi
+done
+unset __nvm_sh
+
+for __nvm_completion in \
+  "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" \
+  "/usr/local/opt/nvm/etc/bash_completion.d/nvm" \
+  "/home/linuxbrew/.linuxbrew/opt/nvm/etc/bash_completion.d/nvm" \
+  "$NVM_DIR/bash_completion"
+do
+  if [ -s "$__nvm_completion" ]; then
+    \. "$__nvm_completion"
+    break
+  fi
+done
+unset __nvm_completion
 
 
 # go stuff
