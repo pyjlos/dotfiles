@@ -31,8 +31,26 @@ resolve_repo() {
   fi
 }
 
+# The owner/repo slug of $PWD's origin remote, or empty if $PWD isn't a
+# clone of a GitHub repo.
+cwd_repo_slug() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  local toplevel origin
+  toplevel="$(git rev-parse --show-toplevel)"
+  origin="$(git -C "$toplevel" remote get-url origin 2>/dev/null || true)"
+  sed -E 's#.*github\.com[:/]+##; s#\.git$##' <<<"$origin"
+}
+
+# Locate the local clone of $1 (owner/repo): prefer $PWD when it already is
+# that clone (works regardless of where repos live on a given machine),
+# falling back to the ~/repos/<name> convention otherwise.
 repo_root_for() {
-  printf '%s/%s' "$REPOS_ROOT" "$(basename "$1")"
+  local repo="$1"
+  if [[ "$(cwd_repo_slug)" == "$repo" ]]; then
+    git rev-parse --show-toplevel
+    return 0
+  fi
+  printf '%s/%s' "$REPOS_ROOT" "$(basename "$repo")"
 }
 
 workspace_id_for_label() {
