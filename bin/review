@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# review <pr-number> [owner/repo]
+#   Checks out a GitHub PR into an isolated git worktree under
+#   ~/.worktrees, then opens it in a dedicated named herdr session
+#   (editor/agent/shell panes, set up by herdr-review-layout). The owner/repo
+#   is inferred from the current directory's remote if omitted.
+#
+# review --clean [--force]
+#   Sweeps ~/.worktrees for worktrees whose PR is merged or closed, removing
+#   each one (and its herdr session) if it has no uncommitted changes.
+#   --force removes a merged/closed worktree even if it's dirty. A worktree
+#   whose PR is still open is never touched by --clean.
+#
+# Every `review` run does an ordinary (non-forced) clean sweep first, so
+# merged/closed work never accumulates — --clean is for running that sweep
+# on its own, or forcing it.
+set -euo pipefail
+
+WORKTREE_ROOT="$HOME/.worktrees"
+REPOS_ROOT="$HOME/repos"
+
+log()  { printf '==> %s\n' "$*" >&2; }
+warn() { printf 'WARN: %s\n' "$*" >&2; }
+
+resolve_repo() {
+  if [[ -n "${1:-}" ]]; then
+    printf '%s' "$1"
+  else
+    gh repo view --json nameWithOwner -q .nameWithOwner
+  fi
+}
+
+repo_root_for() {
+  printf '%s/%s' "$REPOS_ROOT" "$(basename "$1")"
+}
+
+clean_one() {
+  local wt="$1" force="$2"
+  local name; name="$(basename "$wt")"
+  [[ "$name" == *-pr-* ]] || return 0
+  local pr="${name##*-pr-}"
+  [[ "$pr" =~ ^[0-9]+$ ]] || return 0
+  git -C "$wt" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+
+  local origin repo
+  origin="$(git -C "$wt" remote get-url origin 2>/dev/null || true)"
+  repo="$(sed -E 's#.*github\.com[:/]+##; s#\.git$##' <<<"$origin")"
+  if [[ -z "$repo" ]]; then
+    warn "skip $name: could not resolve repo from its remote"
+    return 0
+  fi
+
+  local state
+  state="$(gh pr view "$pr" -R "$repo" --json state -q .state 2>/dev/null || true)"
+  [[ "$state" == "MERGED" || "$state" == "CLOSED" ]] || return 0
+
+  if [[ -n "$(git -C "$wt" status --porcelain)" && "$force" != "true" ]]; then
+    warn "skip $name: PR is $state but the worktree has uncommitted changes (rerun with --force to remove anyway)"
+    return 0
+  fi
+
+  log "removing $name (PR $state)"
+  local main_repo; main_repo="$(repo_root_for "$repo")"
+  git -C "$main_repo" worktree remove "$wt" --force 2>/dev/null || rm -rf "$wt"
+  git -C "$main_repo" worktree prune 2>/dev/null || true
+
+  if herdr session list --json 2>/dev/null | grep -q "\"$name\""; then
+    herdr session stop "$name" 2>/dev/null || true
+    herdr session delete "$name" 2>/dev/null || true
+  fi
+}
+
+clean_worktrees() {
+  local force="${1:-false}"
+  [[ -d "$WORKTREE_ROOT" ]] || return 0
+  local wt
+  for wt in "$WORKTREE_ROOT"/*/; do
+    [[ -d "$wt" ]] && clean_one "${wt%/}" "$force"
+  done
+}
+
+if [[ "${1:-}" == "--clean" ]]; then
+  force="false"
+  [[ "${2:-}" == "--force" ]] && force="true"
+  clean_worktrees "$force"
+  exit 0
+fi
+
+pr="${1:?usage: review <pr-number> [owner/repo]  |  review --clean [--force]}"
+repo="$(resolve_repo "${2:-}")"
+main_repo="$(repo_root_for "$repo")"
+if [[ ! -d "$main_repo/.git" ]]; then
+  warn "no local clone of $repo found at $main_repo"
+  exit 1
+fi
+
+clean_worktrees "false"
+
+name="$(basename "$repo")-pr-${pr}"
+worktree="$WORKTREE_ROOT/$name"
+mkdir -p "$WORKTREE_ROOT"
+
+if [[ ! -d "$worktree" ]]; then
+  log "fetching PR #$pr from $repo"
+  branch="review/pr-$pr"
+  git -C "$main_repo" fetch origin "pull/$pr/head:$branch" --force
+  git -C "$main_repo" worktree add "$worktree" "$branch"
+else
+  log "reusing existing worktree $worktree"
+fi
+
+export REVIEW_REPO="$repo"
+export REVIEW_PR="$pr"
+export REVIEW_WORKTREE="$worktree"
+export REVIEW_LAYOUT="$HOME/.local/bin/herdr-review-layout"
+
+cd "$worktree"
+exec herdr --session "$name"

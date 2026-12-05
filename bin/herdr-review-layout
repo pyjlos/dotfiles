@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run once, automatically, by config/zsh/zshrc's startup hook inside the
+# first pane of a herdr session created by `review`. Splits that session
+# into editor/agent/shell panes and starts the review: a diff in Neovim, an
+# impact-analysis prompt in the agent pane, a free shell pane.
+set -euo pipefail
+
+: "${REVIEW_REPO:?}" "${REVIEW_PR:?}" "${REVIEW_WORKTREE:?}" "${HERDR_PANE_ID:?}"
+
+existing_panes() {
+  herdr pane list 2>/dev/null | jq -r '.result.panes[].pane_id'
+}
+
+new_pane_since() {
+  local before="$1"
+  comm -13 <(sort <<<"$before") <(existing_panes | sort) | head -1
+}
+
+before="$(existing_panes)"
+herdr pane split --pane "$HERDR_PANE_ID" --direction right --ratio 0.4 \
+  --cwd "$REVIEW_WORKTREE" --no-focus
+agent_pane="$(new_pane_since "$before")"
+
+before="$(existing_panes)"
+herdr pane split --pane "$agent_pane" --direction down --ratio 0.5 \
+  --cwd "$REVIEW_WORKTREE" --no-focus
+shell_pane="$(new_pane_since "$before")"
+
+prompt="Review PR #${REVIEW_PR} in ${REVIEW_REPO}. For every changed symbol in this diff: list it, find every caller/consumer across the repo, flag any broken assumption, and cite file:line for each finding."
+herdr pane run "$agent_pane" "claude '${prompt}'"
+
+exec nvim -c "DiffviewOpen" -c "Octo pr list"

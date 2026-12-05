@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# nvim-jump <file> <line>
+#
+# Sends ":e +<line> <file>" to the most recently focused Neovim instance,
+# tracked in ~/.cache/nvim/last-socket by an autocmd (see
+# config/nvim/lua/config/autocmds.lua). Called from WezTerm's hyperlink and
+# Quick Select handlers (see config/wezterm/wezterm.lua) to jump from a
+# file:line reference anywhere on screen straight to that line in the editor.
+set -euo pipefail
+
+file="${1:?usage: nvim-jump <file> <line>}"
+line="${2:?usage: nvim-jump <file> <line>}"
+
+socket_file="$HOME/.cache/nvim/last-socket"
+if [[ ! -r "$socket_file" ]]; then
+  echo "nvim-jump: no known Neovim instance yet (missing $socket_file)" >&2
+  exit 1
+fi
+
+socket="$(cat "$socket_file")"
+if [[ ! -S "$socket" ]]; then
+  echo "nvim-jump: socket $socket is not alive" >&2
+  exit 1
+fi
+
+file_escaped="${file// /\\ }"
+nvim --server "$socket" --remote-send "<C-\\><C-n>:e +${line} ${file_escaped}<CR>"
