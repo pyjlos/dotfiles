@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# aws-login <profile>
+#
+# Runs `aws sso login --profile <profile>` for routine, subsequent AWS SSO
+# logins. Installs the AWS CLI v2 first if it isn't already on PATH
+# (brew-aware, matching install/install.sh's pattern elsewhere in this
+# repo), but does not set up ~/.aws/config or run first-time interactive
+# SSO login — both are assumed to already exist on this workstation.
+set -euo pipefail
+
+LOCAL_BIN="$HOME/.local/bin"
+
+log()  { printf '==> %s\n' "$*" >&2; }
+warn() { printf 'aws-login: %s\n' "$*" >&2; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+install_aws_cli() {
+  have aws && return
+  log "aws CLI not found, installing"
+  if have brew; then
+    brew install awscli
+    return
+  fi
+  local tmpdir
+  tmpdir="$(mktemp -d)"
+  case "$(uname -s)" in
+    Linux)
+      local arch
+      case "$(uname -m)" in
+        aarch64|arm64) arch="aarch64" ;;
+        x86_64|amd64)  arch="x86_64" ;;
+        *)
+          warn "unsupported architecture $(uname -m) for aws CLI install; install manually"
+          rm -rf "$tmpdir"
+          exit 1
+          ;;
+      esac
+      mkdir -p "$LOCAL_BIN"
+      curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${arch}.zip" -o "$tmpdir/awscliv2.zip"
+      unzip -q "$tmpdir/awscliv2.zip" -d "$tmpdir"
+      "$tmpdir/aws/install" -i "$HOME/.local/opt/aws-cli" -b "$LOCAL_BIN"
+      ;;
+    *)
+      warn "no non-interactive install available without brew on $(uname -s); install Homebrew or the AWS CLI manually"
+      rm -rf "$tmpdir"
+      exit 1
+      ;;
+  esac
+  rm -rf "$tmpdir"
+  have aws || { warn "aws CLI install did not put 'aws' on PATH"; exit 1; }
+  log "installed aws CLI"
+}
+
+profile="${1:?usage: aws-login <profile>}"
+
+install_aws_cli
+
+if ! aws sso login --profile "$profile"; then
+  warn "sso login failed for profile '$profile'"
+  exit 1
+fi

@@ -187,3 +187,8 @@ nvim() {
 }
 alias vim="nvim"
 alias hdr="herdr"
+
+# Per-machine overrides that shouldn't live in this repo (local paths,
+# secrets, one-off aliases) — untracked, sourced last so it can override
+# anything above.
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
