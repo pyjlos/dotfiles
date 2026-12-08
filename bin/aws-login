@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# aws-sso-login <profile>
+# aws-login <profile>
 #
 # Runs `aws sso login --profile <profile>` for routine, subsequent AWS SSO
 # logins. Installs the AWS CLI v2 first if it isn't already on PATH
@@ -11,7 +11,7 @@ set -euo pipefail
 LOCAL_BIN="$HOME/.local/bin"
 
 log()  { printf '==> %s\n' "$*" >&2; }
-warn() { printf 'aws-sso-login: %s\n' "$*" >&2; }
+warn() { printf 'aws-login: %s\n' "$*" >&2; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -52,7 +52,7 @@ install_aws_cli() {
   log "installed aws CLI"
 }
 
-profile="${1:?usage: aws-sso-login <profile>}"
+profile="${1:?usage: aws-login <profile>}"
 
 install_aws_cli
 
