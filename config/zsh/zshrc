@@ -192,3 +192,4 @@ alias hdr="herdr"
 # secrets, one-off aliases) — untracked, sourced last so it can override
 # anything above.
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
+alias live="caffeinate -dis"
