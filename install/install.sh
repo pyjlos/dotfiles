@@ -205,6 +205,33 @@ install_ripgrep_curl() {
   rm -rf "$tmpdir"
 }
 
+install_bat() { install_via_brew_or bat bat install_bat_curl; }
+install_bat_curl() {
+  local rust_arch target
+  case "$ARCH" in
+    arm64)  rust_arch="aarch64" ;;
+    x86_64) rust_arch="x86_64" ;;
+    *) warn "unsupported arch for bat install"; MANUAL_STEPS+=("bat: install manually (unsupported arch)"); return ;;
+  esac
+  case "$OS" in
+    mac)   target="${rust_arch}-apple-darwin" ;;
+    linux) target="${rust_arch}-unknown-linux-gnu" ;;
+    *) warn "unsupported OS for bat install"; MANUAL_STEPS+=("bat: install manually (unsupported OS)"); return ;;
+  esac
+  mkdir -p "$LOCAL_BIN"
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  if download_release_asset "sharkdp/bat" "bat-v[0-9.]+-${target}\.tar\.gz$" "$tmpdir/bat.tar.gz"; then
+    tar -xzf "$tmpdir/bat.tar.gz" -C "$tmpdir"
+    mv "$tmpdir"/bat-v*-"${target}"/bat "$LOCAL_BIN/bat"
+    chmod +x "$LOCAL_BIN/bat"
+    log "installed bat -> $LOCAL_BIN/bat"
+  else
+    MANUAL_STEPS+=("bat: no matching release asset found, install manually")
+  fi
+  rm -rf "$tmpdir"
+}
+
 install_fzf() { install_via_brew_or fzf fzf install_fzf_curl; }
 install_fzf_curl() {
   local target
@@ -550,6 +577,7 @@ install_uv
 install_eza
 install_fd
 install_ripgrep
+install_bat
 install_fzf
 install_lazygit
 install_tree_sitter_cli
